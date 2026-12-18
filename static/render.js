@@ -57,23 +57,12 @@ const renderPlayer = ({ player: { currentHealth, maxHealth, magic, strength, has
         </div>`;
 };
 
-const renderNextLevel = ({ dungeon }) => {
-    const totalChambers = config.dungeonRows * config.dungeonColumns;
-    let clearedCount = 0;
-    for (let row in dungeon) {
-        for (let col in dungeon[row]) {
-            if (dungeon[row][col].enemy === null && dungeon[row][col].treasure === null) {
-                clearedCount++;
-            }
-        }
-    }
-    const canAdvance = clearedCount >= totalChambers / 2;
-
+const renderNextLevel = (state) => {
     document.querySelector('#nextLevelContainer').innerHTML = `
         <button 
             id="nextLevel"
             class="nextLevel" 
-            ${canAdvance ? '' : 'disabled'}
+            ${canAdvanceLevel(state) ? '' : 'disabled'}
             title="${message.gameLog.nextLevelButton}
         "></button>`;
 };
@@ -101,7 +90,7 @@ const renderDungeon = ({ dungeon }) => {
         for (let col in dungeon[row]) {
             const chamber = dungeon[row][col];
             html += `
-                <div class="chamber ${chamber.isEntrance ? 'chamber--entrance' : ''} ${chamber.hasPlayer ? 'chamber--player' : ''} ${chamber.treasure || chamber.enemy || chamber.hasPlayer ? '' : 'chamber--empty'}" 
+                <div class="chamber ${chamber.isEntrance ? 'chamber--entrance' : ''} ${chamber.hasPlayer ? 'chamber--player' : ''} ${chamber.isTarget ? 'chamber--target' : ''} ${chamber.isDestroyed ? 'chamber--destroyed' : ''} ${chamber.treasure || chamber.enemy || chamber.hasPlayer ? '' : 'chamber--empty'}" 
                     data-row="${row}" 
                     data-column="${col}"
                 >
@@ -121,8 +110,8 @@ const renderLog = ({ log }) => {
     $log.scrollTo(0, $log.scrollHeight);
 };
 
-const renderAction = (action) => {
-    return `<button class="playerAction" data-uuid="${action.uuid}">${action.text}</button>`;
+const renderAction = (action, index) => {
+    return `<button class="playerAction" data-index="${index}">${action.text}</button>`;
 };
 
 const renderBag = ({ bag }) => {
@@ -163,14 +152,22 @@ const renderBag = ({ bag }) => {
     document.querySelector('#bag').innerHTML = html;
 };
 
-const renderPlayerActionSelector = ({ actionSelector: { actions } }) => {
-    const html = Object.entries(actions).reduce((html, action) => `${html}${renderAction(action[1])}`, '');
-    if (html === '') {
+const renderPlayerActionSelector = ({ actionSelector }) => {
+    if (actionSelector.length === 0) {
         return;
     }
 
     const $log = document.querySelector('#log');
-    $log.innerHTML = `${$log.innerHTML}<p>${html}</p>`;
-
+    $log.innerHTML = `${$log.innerHTML}<p>${actionSelector.map(renderAction).join('')}</p>`;
     $log.scrollTo(0, $log.scrollHeight);
+};
+
+const render = (state) => {
+    renderDungeon(state);
+    renderHand(state);
+    renderPlayer(state);
+    renderLog(state);
+    renderPlayerActionSelector(state);
+    renderBag(state);
+    renderNextLevel(state);
 };

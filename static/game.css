@@ -229,6 +229,40 @@
     outline: calc(2 * var(--cardBorderWidth)) solid goldenrod;
 }
 
+.chamber--target {
+    cursor: crosshair;
+    outline: calc(2 * var(--cardBorderWidth)) solid crimson;
+    animation: chamberTarget 1s ease-in-out infinite alternate;
+}
+
+.chamber--target .card {
+    cursor: crosshair;
+}
+
+.chamber--target:hover {
+    outline-width: calc(4 * var(--cardBorderWidth));
+}
+
+@keyframes chamberTarget {
+    from { outline-color: crimson; }
+    to { outline-color: rgb(220 20 60 / 35%); }
+}
+
+.chamber--destroyed::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: calc(var(--cardWidth) / 20);
+    background: radial-gradient(circle, orange, crimson 60%, transparent 75%);
+    animation: chamberDestroyed 0.8s ease-out forwards;
+    pointer-events: none;
+}
+
+@keyframes chamberDestroyed {
+    from { opacity: 1; transform: scale(0.6); }
+    to { opacity: 0; transform: scale(1.3); }
+}
+
 .entrance {
     align-content: center;
     padding: var(--uiGapSize);

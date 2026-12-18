@@ -21,6 +21,8 @@ const initEmptyDungeon = () => {
                 treasure: null,
                 enemy: null,
                 hasPlayer: false,
+                visited: false,
+                hostileAdventurer: false,
                 isEntrance: false
             }
         })
@@ -100,22 +102,22 @@ const initBag = () => {
             [TSuit.clubs]: null
         },
         [TCardRole.lifePotion]: [],
-        gems: 0,
+        gems: [],
         [TCardRole.strengthPotion]: [],
         [TCardRole.magicPotion]: [],
         [TCardRole.prisoner]: []
     };
 };
 
-const initPlayerActionSelector = () => {
-    return {
-        choices: [],
-        actions: {}
-    };
-};
-
 const initNextLevel = (state) => {
     state.log.push(message.gameLog.nextLevel);
+
+    for (const row of state.dungeon) {
+        for (const chamber of row) {
+            discardEnemy(chamber, state, false);
+            discardTreasure(chamber, state);
+        }
+    }
 
     const { dungeon, hand } = initField(initEmptyDungeon(), state.hand);
     state.dungeon = dungeon;
@@ -128,5 +130,5 @@ const initNextLevel = (state) => {
     state.player.row = null;
     state.player.column = null;
 
-    state.actionSelector = initPlayerActionSelector();
+    state.actionSelector = [];
 };

@@ -34,6 +34,7 @@ const message = {
         merchant: {
             challenge: 'You encounter a merchant. Would you like to trade with him?',
             waresSold: 'You encounter a merchant, but he already sold his wares and stands here with a bag of gems.',
+            blackMagicPriestess: 'You encounter a merchant, but all he has is a black magic priestess. Nobody would buy that.',
             acceptTrade: 'Accept trade',
             declineTrade: 'Decline trade',
             tradeDeclined: 'You decline the trade and the merchant disappears together with his wares.',
@@ -47,6 +48,15 @@ const message = {
             challenge: 'You meet a fellow adventurer. Would you like to fight them for their treasure or trade with them?',
             fight: 'Fight',
             trade: 'Trade',
+            proposeTrade: 'Propose a trade',
+            treasureRevealed: ({ rank, suit }) => `The adventurer shows you their treasure: ${rank} of ${suit}.`,
+            offerPrompt: (total, required) => `Choose treasures to offer (${total} of ${required}).`,
+            offer: ({ rank, suit }, value) => `Offer ${rank} of ${suit} (${value})`,
+            offerGems: (value) => `Offer ${value} gems`,
+            cancelTrade: 'Cancel the trade',
+            decline: 'Decline',
+            declined: 'You decline the trade. The adventurer leaves with their treasure.',
+            ambush: 'The adventurer you robbed recognises you and attacks!',
             steal: 'Steal (Stealing Spirit - 6 MP)',
             snatch: 'You use Stealing Spirit to snatch the treasure.',
             refusal: 'This adventurer refuses to trade their treasure.',
@@ -75,7 +85,8 @@ const message = {
         genie: {
             treasure: `You meet Genie of Treasure! He gives you three treasures.`,
             life: (bonus) => `You meet Genie of Life! He increases your max HP by ${bonus}.`,
-            death: (amount) => `You meet Genie of Death! He destroys ${amount} of your enemies.`,
+            death: (amount) => `Genie of Death destroyed ${amount} of your enemies.`,
+            deathSelect: (amount) => `Genie of Death: select an enemy in a chamber you have not visited yet (${amount} left).`,
             destiny: 'You meet Genie of Destiny! He casts the God Vision spell.',
         }
     },

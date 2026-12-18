@@ -43,4 +43,16 @@ const TBagAction = {
     addMagic: 'addMagic',
     addStrength: 'addStrength',
     activatePrisoner: 'activatePrisoner',
-}
+};
+
+const TInputEvent = {
+    chamber: 'chamber',
+    choice: 'choice',
+    nextLevel: 'nextLevel',
+};
+
+const TOutcome = {
+    won: 'won',
+    lost: 'lost',
+    nextLevel: 'nextLevel',
+};

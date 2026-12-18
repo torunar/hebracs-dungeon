@@ -7,11 +7,11 @@ const getStrengthBonus = ({ strength, hasActivePrisoner }, bag) => {
 const getGemCount = (bag) => {
     return !!bag[TCardRole.artifact][TSuit.diamonds]
         ? Infinity
-        : bag.gems;
+        : bag.gems.reduce((total, card) => total + card.gemValue, 0);
 };
 
-const addGems = ({ gems }, value) => {
-    return gems + value;
+const addGems = (bag, card, value) => {
+    bag.gems.push({ rank: card.rank, suit: card.suit, state: TCardState.face, gemValue: value });
 };
 
 const addMagic = ({ magic }, value) => {
