@@ -2,8 +2,17 @@ const input = (() => {
     let pending = null;
 
     return {
-        next: (accept) => new Promise((resolve) => {
-            pending = { accept, resolve };
+        next: (accept, timeout = null) => new Promise((resolve) => {
+            const request = { accept, resolve };
+            pending = request;
+            if (timeout !== null) {
+                setTimeout(() => {
+                    if (pending === request) {
+                        pending = null;
+                        resolve(null);
+                    }
+                }, timeout);
+            }
         }),
         emit: (event) => {
             if (!pending || !pending.accept(event)) {
@@ -19,6 +28,11 @@ const input = (() => {
 
 const attachInput = (state) => {
     document.querySelector('#root').addEventListener('click', ({ target }) => {
+        if (state.spotlight || state.handPhase) {
+            input.emit({ type: TInputEvent.dismiss });
+            return;
+        }
+
         const action = target.closest('.playerAction');
         if (action) {
             input.emit({ type: TInputEvent.choice, index: Number(action.dataset.index) });

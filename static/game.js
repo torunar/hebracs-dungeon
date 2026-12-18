@@ -38,7 +38,6 @@ const getStealableTreasures = (state) => {
         ...state.bag[TCardRole.lifePotion],
         ...state.bag[TCardRole.magicPotion],
         ...state.bag[TCardRole.strengthPotion],
-        ...state.bag.gems,
     ];
 
     return cards
@@ -55,7 +54,6 @@ const getTradeItems = (state) => [
     ...state.bag[TCardRole.prisoner].map((card) => ({ card, value: 8 })),
     ...[TCardRole.lifePotion, TCardRole.magicPotion, TCardRole.strengthPotion]
         .flatMap((type) => state.bag[type].map((card) => ({ card, value: Number(card.rank) }))),
-    ...state.bag.gems.map((card) => ({ card, value: card.gemValue, isGem: true })),
 ];
 
 const removeCardFromBag = (state, card) => {
@@ -71,7 +69,7 @@ const removeCardFromBag = (state, card) => {
         }
     }
 
-    for (const type of [TCardRole.lifePotion, TCardRole.magicPotion, TCardRole.strengthPotion, TCardRole.prisoner, 'gems']) {
+    for (const type of [TCardRole.lifePotion, TCardRole.magicPotion, TCardRole.strengthPotion, TCardRole.prisoner]) {
         state.bag[type] = state.bag[type].filter((item) => item !== card);
     }
 };
@@ -88,14 +86,7 @@ const spendGems = (state, amount) => {
         return;
     }
 
-    const paid = [];
-    let total = 0;
-    for (const card of [...state.bag.gems].sort((a, b) => a.gemValue - b.gemValue)) {
-        if (total >= amount) break;
-        paid.push(card);
-        total += card.gemValue;
-    }
-    giveAwayCards(state, paid);
+    state.bag.gems -= amount;
 };
 
 const choose = async(state, options) => {
@@ -105,6 +96,43 @@ const choose = async(state, options) => {
     state.actionSelector = [];
 
     return options[index];
+};
+
+const showCards = async(state, cards, caption = null) => {
+    state.spotlight = {
+        cards: cards.map(({ rank, suit }) => ({ rank, suit, state: TCardState.face })),
+        caption,
+    };
+    render(state);
+    await input.next(({ type }) => type === TInputEvent.dismiss);
+    state.spotlight = null;
+    render(state);
+};
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const drawFromHand = async(state) => {
+    state.handPhase = THandPhase.flipping;
+    render(state);
+    await wait(config.handFlipDuration);
+
+    state.hand[0] = { ...state.hand[0], state: TCardState.face };
+    state.handPhase = THandPhase.revealing;
+    render(state);
+    await input.next(({ type }) => type === TInputEvent.dismiss, config.handRevealDuration);
+
+    const card = state.hand.shift();
+    state.handPhase = THandPhase.shifting;
+    render(state);
+    await wait(config.handShiftDuration);
+
+    state.handPhase = THandPhase.refilling;
+    render(state);
+    await wait(config.handRefillDuration);
+
+    state.handPhase = null;
+
+    return card;
 };
 
 const forEachChamber = (dungeon, callback) => {
@@ -135,43 +163,95 @@ const castGenieOfDeath = async(state) => {
         const chamber = state.dungeon[row][column];
         discardEnemy(chamber, state, false);
         chamber.isDestroyed = true;
-        setTimeout(() => {
-            chamber.isDestroyed = false;
-            render(state);
-        }, 800);
         killed++;
     }
     forEachChamber(state.dungeon, (chamber) => chamber.isTarget = false);
     state.log.push(message.encounter.genie.death(killed));
 };
 
+const describeBagCard = (card, withCard) => {
+    const describe = (type) => message.treasure.item(type, withCard ? card : null);
+
+    if (card.rank === TRank.ace) {
+        switch (card.suit) {
+            case TSuit.hearts: return describe(message.treasure.rubyOfGaza(config.rubyOfGazaHealthBonus));
+            case TSuit.diamonds: return describe(message.treasure.bagOfMeres);
+            case TSuit.spades: return describe(message.treasure.braceletOfAmok);
+            case TSuit.clubs: return describe(message.treasure.scepterOfLeynos);
+        }
+    }
+
+    switch (card.suit) {
+        case TSuit.hearts: return describe(message.treasure.lifePotion(card));
+        case TSuit.spades: return describe(message.treasure.strengthPotion(card));
+        case TSuit.clubs: return describe(message.treasure.magicPotion(card));
+    }
+};
+
+const describeTheft = (card, withCard) => card ? describeBagCard(card, withCard) : null;
+
+const describeTreasure = (state, treasure, withCard) => {
+    const found = (type) => message.treasure.found(type, withCard ? treasure : null);
+
+    if (treasure.rank === TRank.ace) {
+        if (state.bag[TCardRole.artifact][treasure.suit] !== null) {
+            return message.treasure.fakeArtifact;
+        }
+
+        switch (treasure.suit) {
+            case TSuit.hearts: return found(message.treasure.rubyOfGaza(config.rubyOfGazaHealthBonus));
+            case TSuit.diamonds: return found(message.treasure.bagOfMeres);
+            case TSuit.spades: return found(message.treasure.braceletOfAmok);
+            case TSuit.clubs: return found(message.treasure.scepterOfLeynos);
+        }
+    }
+
+    if (isFinite(treasure.rank)) {
+        switch (treasure.suit) {
+            case TSuit.hearts: return found(message.treasure.lifePotion(treasure));
+            case TSuit.diamonds: return found(message.treasure.gems(treasure));
+            case TSuit.spades: return found(message.treasure.strengthPotion(treasure));
+            case TSuit.clubs: return found(message.treasure.magicPotion(treasure));
+        }
+    }
+
+    switch (treasure.rank) {
+        case TRank.jack:
+            return found(message.treasure.prisoner);
+        case TRank.joker:
+            return message.treasure.hebrac;
+        case TRank.queen:
+            return isBlackQueen(treasure)
+                ? message.encounter.blackMagicPriestess.challengeWithoutTreasure(describeTheft(getLeastValuableTreasure(state), withCard))
+                : message.encounter.whiteMagicPriestess.woundsCuredWithTreasure;
+    }
+
+    switch (treasure.suit) {
+        case TSuit.hearts: return message.encounter.genie.life(config.genieOfLifeHealthBonus);
+        case TSuit.diamonds: return message.encounter.genie.treasure;
+        case TSuit.spades: return message.encounter.genie.deathIntro(config.genieOfDeathMaxKills);
+        case TSuit.clubs: return message.encounter.genie.destiny;
+    }
+};
+
 const retrieveTreasure = async(chamber, state) => {
     const treasure = chamber.treasure;
     chamber.treasure = null;
 
+    const caption = describeTreasure(state, treasure, false);
+    const stolen = isBlackQueen(treasure) ? getLeastValuableTreasure(state) : null;
+    await showCards(state, [stolen ?? treasure], caption);
+    state.log.push(describeTreasure(state, treasure, true));
+
     if (treasure.rank === TRank.ace) {
         if (state.bag[TCardRole.artifact][treasure.suit] !== null) {
             state.hand.push(toDeckCard(treasure));
-            state.log.push(message.treasure.fakeArtifact);
             return;
         }
 
-        switch (treasure.suit) {
-            case TSuit.hearts:
-                state.player.maxHealth += config.rubyOfGazaHealthBonus;
-                state.log.push(message.treasure.found(message.treasure.rubyOfGaza(config.rubyOfGazaHealthBonus), treasure));
-                break;
-            case TSuit.diamonds:
-                state.log.push(message.treasure.found(message.treasure.bagOfMeres, treasure));
-                break;
-            case TSuit.spades:
-                state.log.push(message.treasure.found(message.treasure.braceletOfAmok, treasure));
-                break;
-            case TSuit.clubs:
-                state.log.push(message.treasure.found(message.treasure.scepterOfLeynos, treasure));
-                break;
+        if (treasure.suit === TSuit.hearts) {
+            state.player.maxHealth += config.rubyOfGazaHealthBonus;
         }
-
         state.bag[TCardRole.artifact][treasure.suit] = { ...treasure, state: TCardState.face };
         return;
     }
@@ -180,26 +260,22 @@ const retrieveTreasure = async(chamber, state) => {
         switch (treasure.suit) {
             case TSuit.hearts:
                 state.bag[TCardRole.lifePotion].push({ ...treasure, state: TCardState.face });
-                state.log.push(message.treasure.found(message.treasure.lifePotion(treasure), treasure));
                 return;
             case TSuit.diamonds:
-                addGems(state.bag, treasure, Number(treasure.rank));
-                state.log.push(message.treasure.found(message.treasure.gems(treasure), treasure));
+                state.hand.push(toDeckCard(treasure));
+                addGems(state.bag, Number(treasure.rank));
                 return;
             case TSuit.spades:
                 state.bag[TCardRole.strengthPotion].push({ ...treasure, state: TCardState.face });
-                state.log.push(message.treasure.found(message.treasure.strengthPotion(treasure), treasure));
                 return;
             case TSuit.clubs:
                 state.bag[TCardRole.magicPotion].push({ ...treasure, state: TCardState.face });
-                state.log.push(message.treasure.found(message.treasure.magicPotion(treasure), treasure));
                 return;
         }
     }
 
     if (treasure.rank === TRank.jack) {
         state.bag[TCardRole.prisoner].push({ ...treasure, state: TCardState.face });
-        state.log.push(message.treasure.found(message.treasure.prisoner, treasure));
         return;
     }
 
@@ -211,15 +287,10 @@ const retrieveTreasure = async(chamber, state) => {
     state.hand.push(toDeckCard(treasure));
 
     if (treasure.rank === TRank.queen) {
-        if (isBlackQueen(treasure)) {
-            const leastValuable = getLeastValuableTreasure(state);
-            if (leastValuable) {
-                giveAwayCards(state, [leastValuable]);
-            }
-            state.log.push(message.encounter.blackMagicPriestess.challengeWithoutTreasure(leastValuable));
-        } else {
+        if (stolen) {
+            giveAwayCards(state, [stolen]);
+        } else if (!isBlackQueen(treasure)) {
             state.player.currentHealth = addHealth(state.player, state.player.maxHealth);
-            state.log.push(message.encounter.whiteMagicPriestess.woundsCuredWithTreasure);
         }
         return;
     }
@@ -227,17 +298,16 @@ const retrieveTreasure = async(chamber, state) => {
     switch (treasure.suit) {
         case TSuit.hearts:
             state.player.maxHealth += config.genieOfLifeHealthBonus;
-            state.log.push(message.encounter.genie.life(config.genieOfLifeHealthBonus));
             return;
         case TSuit.diamonds:
-            state.log.push(message.encounter.genie.treasure);
             for (let i = 0; i < 3; i++) {
-                const card = state.hand.shift();
-                if (card.rank === TRank.king) {
-                    state.hand.push(toDeckCard(card));
+                if (state.hand[0].rank === TRank.king) {
                     state.log.push(message.treasure.useless);
+                    state.hand.push(toDeckCard(await drawFromHand(state)));
                     continue;
                 }
+
+                const card = state.hand.shift();
 
                 await retrieveTreasure({ ...chamber, treasure: card }, state);
             }
@@ -246,7 +316,6 @@ const retrieveTreasure = async(chamber, state) => {
             await castGenieOfDeath(state);
             return;
         case TSuit.clubs:
-            state.log.push(message.encounter.genie.destiny);
             castGodVision(state);
             return;
     }
@@ -280,6 +349,7 @@ const movePlayer = (state, row, column) => {
     forEachChamber(state.dungeon, (chamber) => {
         chamber.hasPlayer = chamber.row === row && chamber.column === column;
         chamber.visited ||= chamber.hasPlayer;
+        chamber.isDestroyed &&= !chamber.hasPlayer;
     });
 };
 
@@ -293,8 +363,8 @@ const useBagItem = (state, { bagSectionType, bagSectionItemIndex }, { actionType
 
     switch (actionType) {
         case TBagAction.addGems:
-            addGems(state.bag, card, Number(value));
-            return;
+            addGems(state.bag, Number(value));
+            break;
         case TBagAction.addMagic: {
             let magicToAdd = Number(value);
             if (state.bag[TCardRole.artifact][TSuit.clubs]) {
@@ -415,6 +485,7 @@ const main = async() => {
         log: initLog(),
         bag: initBag(),
         actionSelector: [],
+        spotlight: null,
     };
 
     attachInput(state);

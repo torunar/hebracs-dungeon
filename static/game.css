@@ -110,6 +110,46 @@
     gap: var(--uiGapSize);
 }
 
+.hand .card--placeholder {
+    visibility: hidden;
+}
+
+.hand[data-phase="flipping"] .card:first-child {
+    animation: handFlipOut 0.2s ease-in forwards;
+}
+
+.hand[data-phase="revealing"] .card:first-child {
+    animation: handFlipIn 0.2s ease-out;
+}
+
+.hand[data-phase="shifting"] .card {
+    animation: handShift 0.35s ease-in-out;
+}
+
+.hand[data-phase="refilling"] .card:last-child {
+    animation: handRefill 0.15s ease-out;
+}
+
+@keyframes handFlipOut {
+    from { transform: perspective(calc(5 * var(--cardWidth))) rotateY(0); }
+    to { transform: perspective(calc(5 * var(--cardWidth))) rotateY(90deg); }
+}
+
+@keyframes handFlipIn {
+    from { transform: perspective(calc(5 * var(--cardWidth))) rotateY(-90deg); }
+    to { transform: perspective(calc(5 * var(--cardWidth))) rotateY(0); }
+}
+
+@keyframes handShift {
+    from { transform: translateY(calc(var(--cardHeight) + var(--uiGapSize))); }
+    to { transform: translateY(0); }
+}
+
+@keyframes handRefill {
+    from { opacity: 0; transform: translateY(calc(var(--uiGapSize) * 2)); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
 .hand:before {
     display: block;
     content: '✋';
@@ -159,8 +199,59 @@
     gap: var(--uiGapSize);
     background: var(--fieldColorBackground);
     border: var(--uiBorderWidth) double var(--fieldColorBorder);
-    align-self: center;
     padding: var(--uiGapSize);
+}
+
+.dungeonWrapper {
+    position: relative;
+    align-self: center;
+}
+
+.spotlight {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(2 * var(--uiGapSize));
+    padding: calc(2 * var(--uiGapSize));
+    background: rgb(0 0 0 / 70%);
+    cursor: pointer;
+    text-align: center;
+    animation: spotlightFade 0.2s ease-out;
+}
+
+.spotlight[hidden] {
+    display: none;
+}
+
+.spotlight__cards {
+    display: flex;
+    gap: calc(2 * var(--uiGapSize));
+}
+
+.spotlight__cards .card {
+    width: calc(1.5 * var(--cardWidth));
+    height: calc(1.5 * var(--cardHeight));
+    font-size: calc(1.5 * var(--cardWidth) / 5);
+    animation: spotlightCard 0.3s ease-out;
+}
+
+.spotlight__caption {
+    max-width: 80%;
+    font-size: var(--uiFontSize);
+    line-height: 130%;
+}
+
+@keyframes spotlightFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes spotlightCard {
+    from { transform: scale(0.6) rotateY(90deg); }
+    to { transform: scale(1) rotateY(0); }
 }
 
 .log {
@@ -229,38 +320,24 @@
     outline: calc(2 * var(--cardBorderWidth)) solid goldenrod;
 }
 
-.chamber--target {
-    cursor: crosshair;
-    outline: calc(2 * var(--cardBorderWidth)) solid crimson;
-    animation: chamberTarget 1s ease-in-out infinite alternate;
-}
-
+.chamber--target,
 .chamber--target .card {
     cursor: crosshair;
 }
 
 .chamber--target:hover {
-    outline-width: calc(4 * var(--cardBorderWidth));
-}
-
-@keyframes chamberTarget {
-    from { outline-color: crimson; }
-    to { outline-color: rgb(220 20 60 / 35%); }
+    outline: calc(2 * var(--cardBorderWidth)) solid crimson;
 }
 
 .chamber--destroyed::after {
-    content: '';
+    content: '💀';
     position: absolute;
     inset: 0;
-    border-radius: calc(var(--cardWidth) / 20);
-    background: radial-gradient(circle, orange, crimson 60%, transparent 75%);
-    animation: chamberDestroyed 0.8s ease-out forwards;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--cardWidth) / 2);
     pointer-events: none;
-}
-
-@keyframes chamberDestroyed {
-    from { opacity: 1; transform: scale(0.6); }
-    to { opacity: 0; transform: scale(1.3); }
 }
 
 .entrance {

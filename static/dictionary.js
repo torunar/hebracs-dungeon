@@ -49,6 +49,14 @@ const TInputEvent = {
     chamber: 'chamber',
     choice: 'choice',
     nextLevel: 'nextLevel',
+    dismiss: 'dismiss',
+};
+
+const THandPhase = {
+    flipping: 'flipping',
+    revealing: 'revealing',
+    shifting: 'shifting',
+    refilling: 'refilling',
 };
 
 const TOutcome = {

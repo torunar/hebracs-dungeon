@@ -50,11 +50,25 @@ const renderPlayer = ({ player: { currentHealth, maxHealth, magic, strength, has
             <div class="magic__count">${magic}</div>
         </div>
         <div class="gems">
-            <div class="gems__count">${gemCount === Infinity ? message.bag.infiniteGems: gemCount}</div>
+            <div class="gems__count">${gemCount === Infinity ? message.bag.infiniteGems : gemCount}</div>
         </div>
         <div class="strength">
             <div class="strength__count">${strengthBonus > 0 ? '+' : ''}${strengthBonus}</div>
         </div>`;
+};
+
+const renderSpotlight = ({ spotlight }) => {
+    const $spotlight = document.querySelector('#spotlight');
+    if (!spotlight) {
+        $spotlight.hidden = true;
+        $spotlight.innerHTML = '';
+        return;
+    }
+
+    $spotlight.hidden = false;
+    $spotlight.innerHTML = `
+        <div class="spotlight__cards">${spotlight.cards.map((card) => renderCard(card)).join('')}</div>
+        ${spotlight.caption ? `<div class="spotlight__caption">${spotlight.caption}</div>` : ''}`;
 };
 
 const renderNextLevel = (state) => {
@@ -75,13 +89,28 @@ const renderEntrance = (row, column) => {
     </div>`;
 };
 
-const renderHand = ({ hand }) => {
+let renderedHand = '';
+
+const renderHand = ({ hand, handPhase }) => {
+    const visible = handPhase === THandPhase.shifting
+        ? config.futurePerceptionCardAmount - 1
+        : config.futurePerceptionCardAmount;
+
     let html = '';
-    for (let i = config.futurePerceptionCardAmount - 1; i >= 0; i--) {
-        html = `${renderCard(hand[i])}${html}`;
+    for (let i = 0; i < config.futurePerceptionCardAmount; i++) {
+        html += i < visible ? renderCard(hand[i]) : '<div class="card card--placeholder"></div>';
     }
 
-    document.querySelector('#hand').innerHTML = html;
+    const $hand = document.querySelector('#hand');
+    const phase = handPhase ?? '';
+    // Rewriting unchanged markup would restart the running animation.
+    if (renderedHand === html && $hand.dataset.phase === phase) {
+        return;
+    }
+
+    renderedHand = html;
+    $hand.innerHTML = html;
+    $hand.dataset.phase = phase;
 };
 
 const renderDungeon = ({ dungeon }) => {
@@ -170,4 +199,5 @@ const render = (state) => {
     renderPlayerActionSelector(state);
     renderBag(state);
     renderNextLevel(state);
+    renderSpotlight(state);
 };

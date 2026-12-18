@@ -12,9 +12,9 @@ const getCardAttackValue = (card) => {
     }
 };
 
-const resolveBattle = (chamber, state) => {
+const resolveBattle = async(chamber, state) => {
     const enemyRank = getCardAttackValue(chamber.enemy);
-    const attackCard = state.hand.shift();
+    const attackCard = await drawFromHand(state);
     let playerAttack = getCardAttackValue(attackCard) + getStrengthBonus(state.player, state.bag);
 
     if (state.player.hasSuperStrength) {
@@ -153,7 +153,7 @@ const fightEnemy = async(chamber, state) => {
         ]);
 
         if (value === 'attack') {
-            resolveBattle(chamber, state);
+            await resolveBattle(chamber, state);
             continue;
         }
 
@@ -236,7 +236,11 @@ const meetBlackMagicPriestess = async(chamber, state) => {
     if (mostValuable) {
         giveAwayCards(state, [mostValuable]);
     }
-    state.log.push(message.encounter.blackMagicPriestess.challenge(mostValuable));
+    const caption = message.encounter.blackMagicPriestess.challenge(describeTheft(mostValuable, false));
+    state.log.push(message.encounter.blackMagicPriestess.challenge(describeTheft(mostValuable, true)));
+    if (mostValuable) {
+        await showCards(state, [mostValuable], caption);
+    }
     discardEnemy(chamber, state);
     await retrieveTreasure(chamber, state);
 };
@@ -246,36 +250,43 @@ const payForTrade = async(state, requiredValue) => {
         return true;
     }
 
-    const available = getTradeItems(state).reduce((total, { value }) => total + value, 0);
+    const available = getTradeItems(state).reduce((total, { value }) => total + value, state.bag.gems);
     if (available < requiredValue) {
         state.log.push(message.encounter.adventurer.tradeFail);
         return false;
     }
 
     const offered = [];
+    let gemsOffered = 0;
     let total = 0;
     while (total < requiredValue) {
         state.log.push(message.encounter.adventurer.offerPrompt(total, requiredValue));
-        const items = getTradeItems(state).filter(({ card }) => !offered.includes(card));
-        const choice = await choose(state, [
-            ...items.map((item) => ({
-                text: item.isGem
-                    ? message.encounter.adventurer.offerGems(item.value)
-                    : message.encounter.adventurer.offer(item.card, item.value),
-                item,
-            })),
-            { text: message.encounter.adventurer.cancelTrade, item: null },
-        ]);
+        const options = getTradeItems(state)
+            .filter(({ card }) => !offered.includes(card))
+            .map((item) => ({ text: message.encounter.adventurer.offer(item.card, item.value), item }));
 
-        if (choice.item === null) {
+        const gems = Math.min(state.bag.gems, requiredValue - total);
+        if (gemsOffered === 0 && gems > 0) {
+            options.unshift({ text: message.encounter.adventurer.offerGems(gems), gems });
+        }
+        options.push({ text: message.encounter.adventurer.cancelTrade, cancel: true });
+
+        const choice = await choose(state, options);
+        if (choice.cancel) {
             return false;
         }
 
-        offered.push(choice.item.card);
-        total += choice.item.value;
+        if (choice.gems) {
+            gemsOffered = choice.gems;
+            total += choice.gems;
+        } else {
+            offered.push(choice.item.card);
+            total += choice.item.value;
+        }
     }
 
     giveAwayCards(state, offered);
+    state.bag.gems -= gemsOffered;
     return true;
 };
 
@@ -374,7 +385,7 @@ const resolveHebrac = async(chamber, state) => {
         return;
     }
 
-    const card = state.hand.shift();
+    const card = await drawFromHand(state);
     state.log.push(message.encounter.hebrac.enemyMove(card));
     state.hand.push(toDeckCard(card));
 
@@ -407,8 +418,8 @@ const enterChamber = async(chamber, state) => {
         case TRank.joker:
             return resolveHebrac(chamber, state);
         case TRank.ace:
-            discardEnemy(chamber, state);
             state.log.push(message.encounter.none);
+            discardEnemy(chamber, state);
             return retrieveTreasure(chamber, state);
         case TRank.king:
             return meetMerchant(chamber, state);

@@ -10,6 +10,10 @@ const config = {
     braceletOfAmokStrengthBonus: 3,
     prisonerStrengthBonus: 3,
     futurePerceptionCardAmount: 3,
+    handRevealDuration: 900,
+    handShiftDuration: 350,
+    handRefillDuration: 150,
+    handFlipDuration: 200,
 };
 
 const initEmptyDungeon = () => {
@@ -102,7 +106,7 @@ const initBag = () => {
             [TSuit.clubs]: null
         },
         [TCardRole.lifePotion]: [],
-        gems: [],
+        gems: 0,
         [TCardRole.strengthPotion]: [],
         [TCardRole.magicPotion]: [],
         [TCardRole.prisoner]: []
